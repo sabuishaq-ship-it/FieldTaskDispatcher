@@ -9,7 +9,7 @@ import java.util.List;
 public interface TaskDao {
 
     @Insert
-    void insertTask(TaskEntity task);
+    long insert(TaskEntity task);
 
     @Query("SELECT * FROM tasks ORDER BY id DESC")
     List<TaskEntity> getAllTasks();

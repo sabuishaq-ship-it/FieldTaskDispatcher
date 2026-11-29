@@ -13,7 +13,7 @@ import java.util.List;
 
 public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder> {
 
-    private List<TaskEntity> taskList;
+    private final List<TaskEntity> taskList;
 
     public TaskAdapter(List<TaskEntity> taskList) {
         this.taskList = taskList;
@@ -30,15 +30,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
     @Override
     public void onBindViewHolder(@NonNull TaskViewHolder holder, int position) {
         TaskEntity task = taskList.get(position);
-        holder.tvTitle.setText(task.title);
-        holder.tvLocation.setText(task.location);
-        holder.tvStatus.setText(task.status);
-
-        if (task.imageUri != null && !task.imageUri.isEmpty()) {
-            Glide.with(holder.itemView.getContext())
-                    .load(Uri.parse(task.imageUri))
-                    .into(holder.ivTicketImage);
-        }
+        holder.bind(task);
     }
 
     @Override
@@ -46,9 +38,11 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
         return taskList.size();
     }
 
-    static class TaskViewHolder extends RecyclerView.ViewHolder {
-        TextView tvTitle, tvLocation, tvStatus;
-        ImageView ivTicketImage;
+    public static class TaskViewHolder extends RecyclerView.ViewHolder {
+        private final TextView tvTitle;
+        private final TextView tvLocation;
+        private final TextView tvStatus;
+        private final ImageView ivTicketImage;
 
         public TaskViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -56,6 +50,18 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             tvLocation = itemView.findViewById(R.id.tvLocation);
             tvStatus = itemView.findViewById(R.id.tvStatus);
             ivTicketImage = itemView.findViewById(R.id.ivTicketImage);
+        }
+
+        public void bind(TaskEntity task) {
+            tvTitle.setText(task.getTitle());
+            tvLocation.setText("Site: " + task.getLocation());
+            tvStatus.setText("Status: " + task.getStatus());
+
+            if (task.getImageUri() != null && !task.getImageUri().isEmpty()) {
+                Glide.with(itemView.getContext())
+                        .load(Uri.parse(task.getImageUri()))
+                        .into(ivTicketImage);
+            }
         }
     }
 }
