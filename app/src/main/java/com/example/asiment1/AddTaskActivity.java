@@ -22,23 +22,25 @@ public class AddTaskActivity extends AppCompatActivity {
 
     private EditText etTitle, etLocation;
     private Spinner spinnerStatus;
-    private ImageView ivTaskImage;
-    private Uri selectedImageUri;
+    private ImageView ivPreview;
+    private Uri imageUri;
 
     private AppDatabase db;
-    private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
+    private ExecutorService executor;
+    private Handler handler;
 
-    // اختيار الصورة من الجهاز
-    private final ActivityResultLauncher<String[]> imagePickerLauncher =
+    private final ActivityResultLauncher<String[]> pickImage =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri != null) {
-                    // حفظ صلاحية قراءة الصورة حتى بعد إغلاق التطبيق
-                    getContentResolver().takePersistableUriPermission(
-                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    );
-                    selectedImageUri = uri;
-                    Glide.with(this).load(uri).into(ivTaskImage);
+                    try {
+                        getContentResolver().takePersistableUriPermission(
+                                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        );
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                    imageUri = uri;
+                    Glide.with(this).load(uri).into(ivPreview);
                 }
             });
 
@@ -48,45 +50,46 @@ public class AddTaskActivity extends AppCompatActivity {
         setContentView(R.layout.activity_add_task);
 
         db = AppDatabase.getInstance(this);
+        executor = Executors.newSingleThreadExecutor();
+        handler = new Handler(Looper.getMainLooper());
 
         etTitle = findViewById(R.id.etTitle);
         etLocation = findViewById(R.id.etLocation);
         spinnerStatus = findViewById(R.id.spinnerStatus);
-        ivTaskImage = findViewById(R.id.ivTaskImage);
-        Button btnSelectImage = findViewById(R.id.btnSelectImage);
+        ivPreview = findViewById(R.id.ivTaskImage);
+        Button btnPick = findViewById(R.id.btnSelectImage);
         Button btnSave = findViewById(R.id.btnSave);
 
-        String[] statusOptions = {"Pending", "In Progress", "Completed"};
+        String[] items = {"Pending", "In Progress", "Completed"};
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_dropdown_item, statusOptions);
+                this, android.R.layout.simple_spinner_dropdown_item, items);
         spinnerStatus.setAdapter(spinnerAdapter);
 
-        btnSelectImage.setOnClickListener(v -> imagePickerLauncher.launch(new String[]{"image/*"}));
-        btnSave.setOnClickListener(v -> saveNewTask());
+        btnPick.setOnClickListener(v -> pickImage.launch(new String[]{"image/*"}));
+        btnSave.setOnClickListener(v -> addTask());
     }
 
-    private void saveNewTask() {
+    private void addTask() {
         String title = etTitle.getText().toString().trim();
         String location = etLocation.getText().toString().trim();
         String status = spinnerStatus.getSelectedItem().toString();
 
         if (title.isEmpty() || location.isEmpty()) {
-            Toast.makeText(this, "Please fill title and location", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Enter title and location", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        if (selectedImageUri == null) {
-            Toast.makeText(this, "Please choose an image", Toast.LENGTH_SHORT).show();
+        if (imageUri == null) {
+            Toast.makeText(this, "Select an image first", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        TaskEntity newTask = new TaskEntity(title, location, status, selectedImageUri.toString());
+        TaskEntity task = new TaskEntity(title, location, status, imageUri.toString());
 
-        // الإضافة في الخلفية ثم العودة للشاشة السابقة
-        databaseExecutor.execute(() -> {
-            db.taskDao().insert(newTask);
-            mainThreadHandler.post(() -> {
-                Toast.makeText(AddTaskActivity.this, "Task saved successfully", Toast.LENGTH_SHORT).show();
+        executor.execute(() -> {
+            db.taskDao().insert(task);
+            handler.post(() -> {
+                Toast.makeText(AddTaskActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();
             });
         });
@@ -95,6 +98,8 @@ public class AddTaskActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        databaseExecutor.shutdown();
+        if (executor != null) {
+            executor.shutdown();
+        }
     }
 }

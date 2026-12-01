@@ -17,14 +17,12 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
-    private final List<TaskEntity> taskList = new ArrayList<>();
+    private List<TaskEntity> taskList;
     private TaskAdapter adapter;
     private TextView tvEmpty;
     private AppDatabase db;
-
-    // تنفيذ استعلامات Room في الخلفية كما في المحاضرة
-    private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
+    private ExecutorService executor;
+    private Handler handler;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -32,35 +30,41 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         db = AppDatabase.getInstance(this);
+        executor = Executors.newSingleThreadExecutor();
+        handler = new Handler(Looper.getMainLooper());
+
+        taskList = new ArrayList<>();
         tvEmpty = findViewById(R.id.tvEmpty);
 
-        RecyclerView recyclerView = findViewById(R.id.recyclerViewTasks);
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        RecyclerView rv = findViewById(R.id.recyclerViewTasks);
+        rv.setLayoutManager(new LinearLayoutManager(this));
         adapter = new TaskAdapter(taskList);
-        recyclerView.setAdapter(adapter);
+        rv.setAdapter(adapter);
 
-        FloatingActionButton fabAdd = findViewById(R.id.fabAddTask);
-        fabAdd.setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, AddTaskActivity.class);
-            startActivity(intent);
+        FloatingActionButton fab = findViewById(R.id.fabAddTask);
+        fab.setOnClickListener(v -> {
+            startActivity(new Intent(MainActivity.this, AddTaskActivity.class));
         });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        loadTasksFromDb();
+        getTasks();
     }
 
-    private void loadTasksFromDb() {
-        databaseExecutor.execute(() -> {
-            List<TaskEntity> fetchedTasks = db.taskDao().getAllTasks();
-
-            mainThreadHandler.post(() -> {
+    private void getTasks() {
+        executor.execute(() -> {
+            List<TaskEntity> data = db.taskDao().getAllTasks();
+            handler.post(() -> {
                 taskList.clear();
-                taskList.addAll(fetchedTasks);
+                taskList.addAll(data);
                 adapter.notifyDataSetChanged();
-                tvEmpty.setVisibility(taskList.isEmpty() ? View.VISIBLE : View.GONE);
+                if (taskList.isEmpty()) {
+                    tvEmpty.setVisibility(View.VISIBLE);
+                } else {
+                    tvEmpty.setVisibility(View.GONE);
+                }
             });
         });
     }
@@ -68,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        databaseExecutor.shutdown();
+        if (executor != null) {
+            executor.shutdown();
+        }
     }
 }

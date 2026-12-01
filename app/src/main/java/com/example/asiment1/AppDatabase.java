@@ -10,20 +10,20 @@ public abstract class AppDatabase extends RoomDatabase {
 
     public abstract TaskDao taskDao();
 
-    private static volatile AppDatabase INSTANCE;
+    private static volatile AppDatabase instance;
 
-    public static AppDatabase getInstance(final Context context) {
-        if (INSTANCE == null) {
+    public static AppDatabase getInstance(Context context) {
+        if (instance == null) {
             synchronized (AppDatabase.class) {
-                if (INSTANCE == null) {
-                    INSTANCE = Room.databaseBuilder(
+                if (instance == null) {
+                    instance = Room.databaseBuilder(
                             context.getApplicationContext(),
                             AppDatabase.class,
-                            "task_dispatcher_room.db"
+                            "tasks_db"
                     ).build();
                 }
             }
         }
-        return INSTANCE;
+        return instance;
     }
 }
